@@ -1,0 +1,38 @@
+# Mapping table: Cisco IOS command -> Normalised Configuration Model fact.
+# A mapping without `parent` only applies to top-level lines.
+# `value` may use $1..$9 capture groups; literals (true/false/strings) are allowed.
+# Every fact must exist in netguard/schema.py FACT_REGISTRY.
+ignore:
+  - '^description '
+  - '^ip address '
+  - '^(no )?shutdown$'
+  - '^end$'
+  - '^service timestamps '
+  - '^ip route '
+  - '^line vty '
+mappings:
+  - {match: '^version (\S+)$',        fact: device.os_version,  value: '$1'}
+  - {match: '^hostname (\S+)$',       fact: device.hostname,    value: '$1'}
+  - {match: '^interface (\S+)',       fact: interface.name,     value: '$1'}
+
+  - {parent: '^line vty', match: '^transport input (.+)$', fact: mgmt.vty_transport,    value: '$1'}
+  - {parent: '^line vty', match: '^exec-timeout (\d+ \d+)$', fact: mgmt.vty_exec_timeout, value: '$1'}
+  - {match: '^ip ssh version (\d)$',  fact: mgmt.ssh_version,   value: '$1'}
+
+  - {match: '^ip http server$',        fact: services.http_server,  value: true}
+  - {match: '^no ip http server$',     fact: services.http_server,  value: false}
+  - {match: '^ip http secure-server$', fact: services.https_server, value: true}
+
+  - {match: '^service password-encryption$',    fact: auth.password_encryption, value: true}
+  - {match: '^no service password-encryption$', fact: auth.password_encryption, value: false}
+  - {match: '^enable password ',       fact: auth.enable_password_plain, value: true}
+  - {match: '^enable secret ',         fact: auth.enable_secret,         value: true}
+  - {match: '^aaa new-model$',         fact: auth.aaa_enabled,           value: true}
+
+  - {match: '^snmp-server community (\S+)',               fact: snmp.community_name,   value: '$1'}
+  - {match: '^snmp-server community \S+ (?:view \S+ )?(RO|RW|ro|rw)\b', fact: snmp.community_access, value: '$1'}
+
+  - {match: '^logging host (\S+)',                   fact: logging.remote_host, value: '$1'}
+  - {match: '^logging (\d+\.\d+\.\d+\.\d+)$',        fact: logging.remote_host, value: '$1'}
+  - {match: '^ntp server (\S+)',                     fact: ntp.server,          value: '$1'}
+  - {match: '^banner (login|motd|exec) ',            fact: hygiene.banner,      value: '$1'}

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+dist/
+build/
+# Never commit real device configs: they contain secrets and topology
+configs_private/
+*.private.cfg
+.env

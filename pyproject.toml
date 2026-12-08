@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netguard"
+version = "0.1.0"
+description = "AI-assisted multi-vendor network security compliance auditor"
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+netguard = "netguard.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["netguard*"]
+
+[tool.setuptools.package-data]
+netguard = ["rules/*.yaml", "parsers/mappings/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,136 @@
+# NetGuard baseline rule pack for Cisco IOS (DRAFT v0.1).
+# Each rule: FAIL if the `fail_if` condition holds on any observation.
+#   op: absent            -> FAIL when the fact was never observed
+#   on_missing            -> status when fact absent for non-`absent` ops
+#                            (UNKNOWN unless the vendor default is certain)
+# references: NIST SP 800-53 control IDs only, DRAFT. CIS / DISA STIG / ISO 27001
+# mappings must be added after reading the licensed benchmark text; do not guess.
+version: "0.1.0"
+rules:
+  - id: NG-MGMT-001
+    title: Telnet permitted on remote-login lines
+    severity: critical
+    vendors: [cisco_ios]
+    fail_if: {fact: mgmt.vty_transport, op: contains_any_word, value: [telnet, all]}
+    on_missing: UNKNOWN
+    rationale: Telnet sends credentials and sessions in clear text.
+    references: [{standard: NIST SP 800-53, control: AC-17}, {standard: NIST SP 800-53, control: SC-8}]
+    remediation:
+      cisco_ios: "line vty 0 4\n transport input ssh"
+
+  - id: NG-MGMT-002
+    title: SSH version 2 not enforced
+    severity: high
+    vendors: [cisco_ios]
+    fail_if: {fact: mgmt.ssh_version, op: ne, value: "2"}
+    on_missing: FAIL
+    rationale: Without 'ip ssh version 2', IOS accepts the weaker SSH v1 protocol.
+    references: [{standard: NIST SP 800-53, control: SC-8}]
+    remediation:
+      cisco_ios: "ip ssh version 2"
+
+  - id: NG-MGMT-003
+    title: Plain HTTP management server enabled
+    severity: high
+    vendors: [cisco_ios]
+    fail_if: {fact: services.http_server, op: eq, value: true}
+    on_missing: UNKNOWN
+    rationale: HTTP management exposes credentials and sessions; default varies by IOS version.
+    references: [{standard: NIST SP 800-53, control: CM-7}, {standard: NIST SP 800-53, control: SC-8}]
+    remediation:
+      cisco_ios: "no ip http server"
+
+  - id: NG-MGMT-004
+    title: Idle session timeout disabled on remote-login lines
+    severity: medium
+    vendors: [cisco_ios]
+    fail_if: {fact: mgmt.vty_exec_timeout, op: eq, value: "0 0"}
+    on_missing: UNKNOWN
+    rationale: "'exec-timeout 0 0' keeps unattended sessions open indefinitely."
+    references: [{standard: NIST SP 800-53, control: AC-12}]
+    remediation:
+      cisco_ios: "line vty 0 4\n exec-timeout 10 0"
+
+  - id: NG-AUTH-001
+    title: Password obfuscation service disabled or absent
+    severity: medium
+    vendors: [cisco_ios]
+    fail_if: {fact: auth.password_encryption, op: eq, value: false}
+    on_missing: FAIL
+    rationale: Without it, line passwords appear in clear text in the configuration.
+    references: [{standard: NIST SP 800-53, control: IA-5}]
+    remediation:
+      cisco_ios: "service password-encryption"
+
+  - id: NG-AUTH-002
+    title: Privileged password configured instead of enable secret
+    severity: high
+    vendors: [cisco_ios]
+    fail_if: {fact: auth.enable_password_plain, op: eq, value: true}
+    on_missing: PASS
+    rationale: "'enable password' is stored with reversible or no protection; 'enable secret' uses a hash."
+    references: [{standard: NIST SP 800-53, control: IA-5}]
+    remediation:
+      cisco_ios: "no enable password\nenable secret <strong-password>"
+
+  - id: NG-AUTH-003
+    title: AAA (new-model) not enabled
+    severity: medium
+    vendors: [cisco_ios]
+    fail_if: {fact: auth.aaa_enabled, op: absent}
+    rationale: Centralised authentication and accounting need AAA.
+    references: [{standard: NIST SP 800-53, control: IA-2}]
+    remediation:
+      cisco_ios: "aaa new-model"
+
+  - id: NG-SNMP-001
+    title: Default SNMP community string in use
+    severity: critical
+    vendors: [cisco_ios]
+    fail_if: {fact: snmp.community_name, op: in, value: [public, private]}
+    on_missing: PASS
+    rationale: Well-known community strings allow trivial unauthorised polling.
+    references: [{standard: NIST SP 800-53, control: IA-5}, {standard: NIST SP 800-53, control: CM-6}]
+    remediation:
+      cisco_ios: "no snmp-server community <default>\n! prefer SNMPv3 with auth and priv"
+
+  - id: NG-SNMP-002
+    title: Read-write SNMP community configured
+    severity: high
+    vendors: [cisco_ios]
+    fail_if: {fact: snmp.community_access, op: eq, value: RW}
+    on_missing: PASS
+    rationale: Write access over SNMPv1/v2c can change device configuration.
+    references: [{standard: NIST SP 800-53, control: AC-6}]
+    remediation:
+      cisco_ios: "no snmp-server community <name> RW"
+
+  - id: NG-LOG-001
+    title: No remote syslog server configured
+    severity: medium
+    vendors: [cisco_ios]
+    fail_if: {fact: logging.remote_host, op: absent}
+    rationale: Local-only logs can be lost or tampered with after a compromise.
+    references: [{standard: NIST SP 800-53, control: AU-9}]
+    remediation:
+      cisco_ios: "logging host <syslog-ip>"
+
+  - id: NG-LOG-002
+    title: No NTP server configured
+    severity: low
+    vendors: [cisco_ios]
+    fail_if: {fact: ntp.server, op: absent}
+    rationale: Accurate time is needed to correlate logs.
+    references: [{standard: NIST SP 800-53, control: AU-8}]
+    remediation:
+      cisco_ios: "ntp server <ntp-ip>"
+
+  - id: NG-HYG-001
+    title: No login banner configured
+    severity: low
+    vendors: [cisco_ios]
+    fail_if: {fact: hygiene.banner, op: absent}
+    rationale: A legal-notice banner is commonly required for access warnings.
+    references: [{standard: NIST SP 800-53, control: AC-8}]
+    remediation:
+      cisco_ios: "banner login ^C Authorised access only ^C"
