@@ -1,0 +1,43 @@
+# FortiOS mapping table. Scope key `path` = ancestor chain joined by ' > '
+# (a leading 'config global >' / 'config vdom > edit X >' is stripped by the parser).
+# Per-policy, per-admin and syslog facts are produced by FortiOSParser.post_process.
+ignore:
+  - {path: '^config system global$', match: '^set (admin-sport|admin-port|admin-ssh-port|admin-server-cert|timezone|alias|gui-theme|admin-lockout-duration)\b'}
+  - {path: '^config system interface > edit ', match: '^set (ip|vdom|type|alias|role|status|interface|vlanid|description|mode|device-identification|speed|snmp-index|lldp-reception|lldp-transmission|netmask)\b'}
+  - {path: '^config system admin > edit ', match: '^set (accprofile|password|email-to|comments|trusthost\d+|ip6-trusthost\d+)\b'}
+  - {path: '^config firewall policy > edit ', match: '^set (name|srcintf|dstintf|srcaddr|dstaddr|action|schedule|service|nat|uuid|comments|status|logtraffic|logtraffic-start|inspection-mode|ssl-ssh-profile|utm-status|av-profile|webfilter-profile|ips-sensor|application-list)\b'}
+  - {path: '^config log (syslogd\d?|fortianalyzer\d?) setting$', match: '^set (status|server|port|facility|format|mode|reliable|source-ip|enc-algorithm)\b'}
+  - {path: '^config system ntp$', match: '^set (ntpsync|type|syncinterval|source-ip|server-mode|interface)\b'}
+  - {path: '^config system password-policy$', match: '^set (status|minimum-length|min-lower-case-letter|min-upper-case-letter|min-non-alphanumeric|min-number|change-4-characters|expire-status|expire-day|reuse-password)\b'}
+  - {path: '^config system snmp community > edit .+$', match: '^set (status|query-v1-status|query-v2c-status|trap-v1-status|trap-v2c-status|events)\b'}
+  - {path: '^config system snmp community > edit .+ > config hosts > edit ', match: '^set (ip|source-ip|interface|ha-direct|host-type)\b'}
+mappings:
+  - {match: '^#config-version=\S*?-(\d+\.\d+\.\d+)-', fact: device.os_version, value: '$1'}
+
+  # config system global
+  - {path: '^config system global$', match: '^set hostname "?([^"]+)"?$',  fact: device.hostname, value: '$1'}
+  - {path: '^config system global$', match: '^set admin-telnet enable$',   fact: mgmt.telnet_enabled, value: true}
+  - {path: '^config system global$', match: '^set admin-telnet disable$',  fact: mgmt.telnet_enabled, value: false}
+  - {path: '^config system global$', match: '^set admin-ssh-v1 enable$',   fact: mgmt.ssh_v1_enabled, value: true}
+  - {path: '^config system global$', match: '^set admin-ssh-v1 disable$',  fact: mgmt.ssh_v1_enabled, value: false}
+  - {path: '^config system global$', match: '^set admintimeout (\d+)$',    fact: mgmt.admin_timeout_minutes, value: '$1'}
+  - {path: '^config system global$', match: '^set admin-lockout-threshold (\d+)$', fact: auth.lockout_threshold, value: '$1'}
+  - {path: '^config system global$', match: '^set admin-https-ssl-versions (?=.*\b(?:tlsv1-0|tlsv1-1)\b)', fact: crypto.admin_tls_weak, value: true}
+  - {path: '^config system global$', match: '^set admin-https-ssl-versions (?!.*\b(?:tlsv1-0|tlsv1-1)\b)', fact: crypto.admin_tls_weak, value: false}
+  - {path: '^config system global$', match: '^set strong-crypto enable$',  fact: crypto.strong_crypto, value: true}
+  - {path: '^config system global$', match: '^set strong-crypto disable$', fact: crypto.strong_crypto, value: false}
+  - {path: '^config system global$', match: '^set (pre|post)-login-banner enable$', fact: hygiene.banner, value: '$1'}
+
+  # interfaces: management access
+  - {path: '^config system interface > edit ', match: '^set allowaccess (?=.*\btelnet\b)',  fact: mgmt.telnet_enabled, value: true}
+  - {path: '^config system interface > edit ', match: '^set allowaccess (?!.*\btelnet\b)',  fact: mgmt.telnet_enabled, value: false}
+  - {path: '^config system interface > edit ', match: '^set allowaccess (?=.*\bhttp\b)',    fact: services.http_server, value: true}
+  - {path: '^config system interface > edit ', match: '^set allowaccess (?!.*\bhttp\b)',    fact: services.http_server, value: false}
+
+  - {path: '^config system password-policy$', match: '^set status enable$', fact: auth.password_policy_enabled, value: true}
+
+  - {path: '^config system snmp community > edit .+$', match: '^set name "?([^"]+)"?$', fact: snmp.community_name, value: '$1', mask: true}
+
+  # time sources
+  - {path: '^config system ntp > config ntpserver > edit .+$', match: '^set server "?([^"\s]+)"?', fact: ntp.server, value: '$1'}
+  - {path: '^config system ntp$', match: '^set type fortiguard$', fact: ntp.server, value: fortiguard}

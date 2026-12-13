@@ -7,7 +7,8 @@ from netguard.engine import evaluate
 
 
 def status_map(rep):
-    return {f["rule_id"]: f["status"] for f in rep["findings"]}
+    """Statuses of rules that apply to the audited vendor."""
+    return {f["rule_id"]: f["status"] for f in rep["findings"] if f["status"] != "NOT_APPLICABLE"}
 
 
 def test_vulnerable_config_fails_every_check(vulnerable):
@@ -67,3 +68,16 @@ def test_unsupported_vendor_raises_clear_error():
     junos = "## Last commit: x\nversion 20.4R3;\nsystem {\n host-name r1;\n}\ninterfaces {\n}\n"
     with pytest.raises(ValueError, match="No parser"):
         run_audit(junos, "j.cfg")
+
+
+def test_per_vendor_on_missing_differs():
+    # same absent fact, different vendor defaults: IOS accepts SSH v1 unless told otherwise, FortiOS does not
+    ios = status_map(run_audit("version 15.2\nhostname R1\nline vty 0 4\n login local\n", "x.cfg"))
+    forti = status_map(run_audit("#config-version=FGT60F-7.2.4-FW-build1-1:opmode=0\nconfig system global\n    set hostname \"F\"\nend\n", "y.cfg"))
+    assert ios["NG-MGMT-002"] == "FAIL" and forti["NG-MGMT-002"] == "PASS"
+
+
+def test_numeric_ops_ignore_unparsable_values():
+    from netguard.engine import _matches
+    assert _matches("gt", "10", 5) and not _matches("gt", "5", 5)
+    assert _matches("gt", "abc", 5) is False

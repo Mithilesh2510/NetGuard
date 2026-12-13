@@ -7,6 +7,12 @@ and MUST be extended with real-world samples; see tests/test_redaction.py.
 import re
 
 _RULES = [
+    # FortiOS: "set password ENC xxx", "set psksecret ENC xxx", etc.
+    (re.compile(r"(?i)\b(set\s+(?:password|passwd|psksecret|secret|apikey))\s+(?:ENC\s+)?\S+"), r"\1 ***"),
+    # FortiOS: keys/certs (the value may continue on following lines; only the first is ever shown)
+    (re.compile(r"(?i)(set\s+(?:private-key|certificate|csr|passphrase))\s+.*"), r"\1 ***"),
+    # IOS: snmp-server host <ip> [traps|informs] [version 1|2c] <community>
+    (re.compile(r"(?i)(snmp-server\s+host\s+\S+\s+(?:(?:traps|informs)\s+)?(?:version\s+(?:1|2c)\s+)?)(?!version\b)\S+"), r"\1***"),
     # password / secret with optional encryption-type digit: "password 7 XXXX", "secret 9 XXXX"
     (re.compile(r"(?i)\b(password|secret)(\s+\d+)?\s+\S+"), r"\1\2 ***"),
     # SNMP community strings

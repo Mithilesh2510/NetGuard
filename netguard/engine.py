@@ -10,7 +10,7 @@ import yaml
 from netguard.schema import FACT_REGISTRY, Evidence, NormalizedConfig
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-OPS = {"eq", "ne", "in", "contains_any_word", "matches", "absent"}
+OPS = {"eq", "ne", "in", "gt", "lt", "contains_any_word", "matches", "absent"}
 STATUSES = ("FAIL", "UNKNOWN", "PASS", "NOT_APPLICABLE")
 
 
@@ -23,7 +23,7 @@ class Rule:
     fact: str
     op: str
     value: object
-    on_missing: str
+    on_missing: object          # None | 'PASS'|'FAIL'|'UNKNOWN' | {vendor: status}
     rationale: str
     references: list[dict]
     remediation: dict[str, str]
@@ -42,7 +42,7 @@ class Finding:
 
 
 def load_rules(path: str | Path | None = None) -> list[Rule]:
-    path = Path(path) if path else Path(__file__).parent / "rules" / "cisco_baseline.yaml"
+    path = Path(path) if path else Path(__file__).parent / "rules" / "baseline.yaml"
     spec = yaml.safe_load(path.read_text())
     rules = []
     for r in spec["rules"]:
@@ -50,7 +50,7 @@ def load_rules(path: str | Path | None = None) -> list[Rule]:
         rule = Rule(
             id=r["id"], title=r["title"], severity=r["severity"], vendors=r["vendors"],
             fact=cond["fact"], op=cond["op"], value=cond.get("value"),
-            on_missing=r.get("on_missing", "UNKNOWN"), rationale=r.get("rationale", ""),
+            on_missing=r.get("on_missing"), rationale=r.get("rationale", ""),
             references=r.get("references", []), remediation=r.get("remediation", {}),
         )
         _validate(rule)
@@ -68,8 +68,10 @@ def _validate(r: Rule) -> None:
         raise ValueError(f"{r.id}: unknown op '{r.op}'")
     if r.severity not in SEVERITY_ORDER:
         raise ValueError(f"{r.id}: bad severity '{r.severity}'")
-    if r.on_missing not in ("PASS", "FAIL", "UNKNOWN"):
-        raise ValueError(f"{r.id}: bad on_missing '{r.on_missing}'")
+    values = r.on_missing.values() if isinstance(r.on_missing, dict) else [r.on_missing]
+    for v in values:
+        if v not in (None, "PASS", "FAIL", "UNKNOWN"):
+            raise ValueError(f"{r.id}: bad on_missing '{v}'")
 
 
 def _norm(v):
@@ -84,12 +86,25 @@ def _matches(op: str, observed, expected) -> bool:
         return v != _norm(expected)
     if op == "in":
         return v in [_norm(e) for e in expected]
+    if op in ("gt", "lt"):
+        try:
+            a, b = float(observed), float(expected)
+        except (TypeError, ValueError):
+            return False                      # unparsable number: never counted as a violation
+        return a > b if op == "gt" else a < b
     if op == "contains_any_word":
         words = str(v).split()
         return any(_norm(e) in words for e in expected)
     if op == "matches":
         return re.search(expected, str(observed)) is not None
     raise ValueError(op)
+
+
+def _missing(rule: Rule, vendor: str, default: str) -> str:
+    om = rule.on_missing
+    if om is None:
+        return default
+    return om.get(vendor, default) if isinstance(om, dict) else om
 
 
 def evaluate(cfg: NormalizedConfig, rules: list[Rule]) -> list[Finding]:
@@ -103,10 +118,10 @@ def evaluate(cfg: NormalizedConfig, rules: list[Rule]) -> list[Finding]:
             continue
         obs = cfg.get(r.fact)
         if r.op == "absent":
-            status = "PASS" if obs else "FAIL"
+            status = "PASS" if obs else _missing(r, cfg.vendor, "FAIL")
             ev = [o.evidence for o in obs]
         elif not obs:
-            status, ev = r.on_missing, []
+            status, ev = _missing(r, cfg.vendor, "UNKNOWN"), []
         else:
             hits = [o for o in obs if _matches(r.op, o.value, r.value)]
             status = "FAIL" if hits else "PASS"

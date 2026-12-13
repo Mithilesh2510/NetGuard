@@ -8,7 +8,7 @@ def parse(text):
 def test_extracts_core_facts(vulnerable):
     cfg = parse(vulnerable)
     assert cfg.get("device.hostname")[0].value == "EDGE-RTR-01"
-    assert cfg.get("mgmt.vty_transport")[0].value == "telnet"
+    assert cfg.get("mgmt.telnet_enabled")[0].value is True
     assert cfg.get("services.http_server")[0].value is True
 
 

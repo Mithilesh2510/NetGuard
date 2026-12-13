@@ -1,0 +1,2 @@
+vendor: cisco_ios
+FAIL: [NG-MGMT-002, NG-MGMT-004, NG-AUTH-001, NG-AUTH-002, NG-SNMP-002]

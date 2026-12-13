@@ -1,0 +1,4 @@
+vendor: cisco_ios
+# telnet allowed alongside ssh; no banner; http server setting absent (default varies)
+FAIL: [NG-MGMT-001, NG-HYG-001]
+UNKNOWN: [NG-MGMT-003]

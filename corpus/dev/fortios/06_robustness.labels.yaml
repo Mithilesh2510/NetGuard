@@ -1,0 +1,4 @@
+vendor: fortios
+# multi-line certificate/key values and unknown VPN sections must not break parsing or leak secrets
+FAIL: [NG-LOG-001, NG-HYG-001, NG-FG-006]
+UNKNOWN: [NG-LOG-002, NG-FG-001, NG-FG-002, NG-FG-007, NG-FG-008]

@@ -7,7 +7,7 @@ from netguard.schema import FACT_REGISTRY, Evidence, NormalizedConfig
 
 def test_rule_pack_loads_and_ids_unique():
     rules = load_rules()
-    assert len(rules) >= 12 and len({r.id for r in rules}) == len(rules)
+    assert len(rules) >= 20 and len({r.id for r in rules}) == len(rules)
 
 
 def test_every_rule_has_remediation_and_reference():
@@ -27,6 +27,11 @@ def test_unknown_fact_is_rejected():
     ("username a privilege 15 secret 5 $1$hash", "$1$hash"),
     ("username a password 0 hunter2", "hunter2"),
     ("snmp-server community S3cr3t RW", "S3cr3t"),
+    ("snmp-server host 10.9.9.9 traps MyComm", "MyComm"),
+    ("snmp-server host 10.9.9.9 version 2c MyComm", "MyComm"),
+    ("set password ENC SH2abcdef", "SH2abcdef"),
+    ("set psksecret ENC abc123xyz", "abc123xyz"),
+    ('set private-key "-----BEGIN ENCRYPTED PRIVATE KEY-----', "BEGIN ENCRYPTED"),
     ("crypto isakmp key 0 MYKEY address 1.1.1.1", "MYKEY"),
 ])
 def test_redaction(line, secret):

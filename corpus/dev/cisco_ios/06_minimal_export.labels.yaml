@@ -1,0 +1,4 @@
+vendor: cisco_ios
+# partial export: undecidable checks must be UNKNOWN, never PASS
+FAIL: [NG-MGMT-002, NG-AUTH-001, NG-AUTH-003, NG-LOG-001, NG-LOG-002, NG-HYG-001]
+UNKNOWN: [NG-MGMT-001, NG-MGMT-003, NG-MGMT-004]

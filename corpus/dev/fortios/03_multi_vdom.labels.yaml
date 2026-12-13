@@ -1,0 +1,5 @@
+vendor: fortios
+# policy 1 = accept any/any/ALL; policy 2 = accept with logging disabled; policy 3 has no action (defaults to deny)
+# syslog entry exists but status is disabled -> not a log destination; 'backup' admin has no trusted host
+FAIL: [NG-LOG-001, NG-HYG-001, NG-FG-001, NG-FG-006, NG-FG-007, NG-FG-008]
+UNKNOWN: [NG-MGMT-003, NG-LOG-002, NG-FG-002]

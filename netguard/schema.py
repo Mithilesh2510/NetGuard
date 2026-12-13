@@ -14,20 +14,34 @@ from typing import Any
 FACT_REGISTRY: dict[str, tuple[str, bool]] = {
     "device.hostname": ("Device hostname", False),
     "device.os_version": ("OS version string", False),
-    "mgmt.vty_transport": ("Protocols allowed on remote-login lines", False),
-    "mgmt.vty_exec_timeout": ("Idle timeout on remote-login lines", False),
-    "mgmt.ssh_version": ("Configured SSH protocol version", False),
-    "services.http_server": ("Plain HTTP management server enabled", False),
-    "services.https_server": ("HTTPS management server enabled", False),
+    # management plane (vendor-neutral where possible)
+    "mgmt.telnet_enabled": ("Telnet management access permitted", False),
+    "mgmt.ssh_v1_enabled": ("SSH protocol version 1 permitted", False),
+    "mgmt.vty_exec_timeout": ("Idle timeout on remote-login lines (Cisco)", False),
+    "mgmt.admin_timeout_minutes": ("Administrator idle timeout in minutes", False),
+    "services.http_server": ("Plain HTTP management enabled", False),
+    "services.https_server": ("HTTPS management enabled", False),
+    # authentication
     "auth.password_encryption": ("Password obfuscation service enabled", False),
     "auth.enable_password_plain": ("Privileged password set without strong hashing", True),
     "auth.enable_secret": ("Privileged secret configured", True),
     "auth.aaa_enabled": ("AAA new-model enabled", False),
+    "auth.lockout_threshold": ("Failed-login lockout threshold", False),
+    "auth.password_policy_enabled": ("Password complexity policy enabled", False),
+    "auth.admin_without_trusthost": ("Admin account not restricted to trusted hosts (per account)", False),
+    # SNMP
     "snmp.community_name": ("SNMP community string", True),
     "snmp.community_access": ("SNMP community access level (RO/RW)", False),
+    # logging / time / hygiene
     "logging.remote_host": ("Remote syslog destination", False),
-    "ntp.server": ("Configured NTP server", False),
+    "ntp.server": ("Configured time source", False),
     "hygiene.banner": ("Login/MOTD banner configured", False),
+    # crypto
+    "crypto.admin_tls_weak": ("Admin HTTPS permits TLS 1.0/1.1", False),
+    "crypto.strong_crypto": ("Strong-crypto mode enabled", False),
+    # firewall policy (one observation per policy)
+    "firewall.policy_permit_any": ("Policy accepts any source, any destination, any service", False),
+    "firewall.policy_logging_disabled": ("Accept policy with traffic logging disabled", False),
     "interface.name": ("Interface present", False),
 }
 
@@ -36,7 +50,7 @@ FACT_REGISTRY: dict[str, tuple[str, bool]] = {
 class Evidence:
     line: int
     text: str          # already redacted
-    context: str = ""  # parent line, redacted
+    context: str = ""  # ancestor chain, redacted
 
     def __str__(self) -> str:
         ctx = f"{self.context} > " if self.context else ""

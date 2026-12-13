@@ -1,0 +1,233 @@
+# NetGuard baseline rule pack (DRAFT v0.2): vendor-neutral rules share one fact; remediation is per vendor.
+#   fail_if.op: absent -> FAIL (or on_missing) when the fact was never observed
+#   on_missing: status when the fact is absent. A single value or {vendor: status}.
+#     Use PASS only when the vendor default is certain; otherwise UNKNOWN. NEVER guess PASS.
+# references: NIST SP 800-53 control IDs only, DRAFT. Add CIS / DISA STIG / ISO 27001 after reading
+# the licensed benchmark text; do not guess control numbers.
+version: "0.2.0"
+rules:
+  # ---------------- shared across vendors ----------------
+  - id: NG-MGMT-001
+    title: Telnet management access permitted
+    severity: critical
+    vendors: [cisco_ios, fortios]
+    fail_if: {fact: mgmt.telnet_enabled, op: eq, value: true}
+    on_missing: {cisco_ios: UNKNOWN, fortios: PASS}
+    rationale: Telnet sends credentials and sessions in clear text. On FortiOS either 'admin-telnet enable' or 'telnet' in an interface allowaccess list is flagged (default is disabled).
+    references: [{standard: NIST SP 800-53, control: AC-17}, {standard: NIST SP 800-53, control: SC-8}]
+    remediation:
+      cisco_ios: "line vty 0 4\n transport input ssh"
+      fortios: "config system global\n    set admin-telnet disable\nend\n# and remove 'telnet' from each interface:\nconfig system interface\n    edit <name>\n        set allowaccess ping https ssh\n    next\nend"
+
+  - id: NG-MGMT-002
+    title: SSH protocol version 1 permitted
+    severity: high
+    vendors: [cisco_ios, fortios]
+    fail_if: {fact: mgmt.ssh_v1_enabled, op: eq, value: true}
+    on_missing: {cisco_ios: FAIL, fortios: PASS}
+    rationale: SSH v1 is cryptographically weak. IOS accepts v1 unless 'ip ssh version 2' is set; FortiOS disables v1 by default.
+    references: [{standard: NIST SP 800-53, control: SC-8}]
+    remediation:
+      cisco_ios: "ip ssh version 2"
+      fortios: "config system global\n    set admin-ssh-v1 disable\nend"
+
+  - id: NG-MGMT-003
+    title: Plain HTTP management enabled
+    severity: high
+    vendors: [cisco_ios, fortios]
+    fail_if: {fact: services.http_server, op: eq, value: true}
+    on_missing: UNKNOWN
+    rationale: HTTP management exposes credentials and sessions. Defaults vary by version and platform, so absence is UNKNOWN.
+    references: [{standard: NIST SP 800-53, control: CM-7}, {standard: NIST SP 800-53, control: SC-8}]
+    remediation:
+      cisco_ios: "no ip http server"
+      fortios: "config system interface\n    edit <name>\n        set allowaccess ping https ssh\n    next\nend"
+
+  - id: NG-SNMP-001
+    title: Default SNMP community string in use
+    severity: critical
+    vendors: [cisco_ios, fortios]
+    fail_if: {fact: snmp.community_name, op: in, value: [public, private]}
+    on_missing: PASS
+    rationale: Well-known community strings allow trivial unauthorised polling.
+    references: [{standard: NIST SP 800-53, control: IA-5}, {standard: NIST SP 800-53, control: CM-6}]
+    remediation:
+      cisco_ios: "no snmp-server community <default>\n! prefer SNMPv3 with auth and priv"
+      fortios: "config system snmp community\n    delete <id>\nend\n# prefer SNMPv3 (config system snmp user)"
+
+  - id: NG-LOG-001
+    title: No remote syslog server configured
+    severity: medium
+    vendors: [cisco_ios, fortios]
+    fail_if: {fact: logging.remote_host, op: absent}
+    rationale: Local-only logs can be lost or tampered with after a compromise. On FortiOS an entry only counts when its status is enabled.
+    references: [{standard: NIST SP 800-53, control: AU-9}]
+    remediation:
+      cisco_ios: "logging host <syslog-ip>"
+      fortios: "config log syslogd setting\n    set status enable\n    set server <syslog-ip>\nend"
+
+  - id: NG-LOG-002
+    title: No time source (NTP) configured
+    severity: low
+    vendors: [cisco_ios, fortios]
+    fail_if: {fact: ntp.server, op: absent}
+    on_missing: {cisco_ios: FAIL, fortios: UNKNOWN}
+    rationale: Accurate time is needed to correlate logs. FortiOS defaults to FortiGuard time sync, so an absent section is UNKNOWN.
+    references: [{standard: NIST SP 800-53, control: AU-8}]
+    remediation:
+      cisco_ios: "ntp server <ntp-ip>"
+      fortios: "config system ntp\n    set ntpsync enable\n    set type custom\n    config ntpserver\n        edit 1\n            set server <ntp-ip>\n        next\n    end\nend"
+
+  - id: NG-HYG-001
+    title: No login banner configured
+    severity: low
+    vendors: [cisco_ios, fortios]
+    fail_if: {fact: hygiene.banner, op: absent}
+    rationale: A legal-notice banner is commonly required for access warnings. FortiOS banners are disabled by default.
+    references: [{standard: NIST SP 800-53, control: AC-8}]
+    remediation:
+      cisco_ios: "banner login ^C Authorised access only ^C"
+      fortios: "config system global\n    set pre-login-banner enable\nend"
+
+  # ---------------- Cisco IOS specific ----------------
+  - id: NG-MGMT-004
+    title: Idle session timeout disabled on remote-login lines
+    severity: medium
+    vendors: [cisco_ios]
+    fail_if: {fact: mgmt.vty_exec_timeout, op: eq, value: "0 0"}
+    on_missing: UNKNOWN
+    rationale: "'exec-timeout 0 0' keeps unattended sessions open indefinitely."
+    references: [{standard: NIST SP 800-53, control: AC-12}]
+    remediation:
+      cisco_ios: "line vty 0 4\n exec-timeout 10 0"
+
+  - id: NG-AUTH-001
+    title: Password obfuscation service disabled or absent
+    severity: medium
+    vendors: [cisco_ios]
+    fail_if: {fact: auth.password_encryption, op: eq, value: false}
+    on_missing: FAIL
+    rationale: Without it, line passwords appear in clear text in the configuration.
+    references: [{standard: NIST SP 800-53, control: IA-5}]
+    remediation:
+      cisco_ios: "service password-encryption"
+
+  - id: NG-AUTH-002
+    title: Privileged password configured instead of enable secret
+    severity: high
+    vendors: [cisco_ios]
+    fail_if: {fact: auth.enable_password_plain, op: eq, value: true}
+    on_missing: PASS
+    rationale: "'enable password' is stored with reversible or no protection; 'enable secret' uses a hash."
+    references: [{standard: NIST SP 800-53, control: IA-5}]
+    remediation:
+      cisco_ios: "no enable password\nenable secret <strong-password>"
+
+  - id: NG-AUTH-003
+    title: AAA (new-model) not enabled
+    severity: medium
+    vendors: [cisco_ios]
+    fail_if: {fact: auth.aaa_enabled, op: absent}
+    rationale: Centralised authentication and accounting need AAA.
+    references: [{standard: NIST SP 800-53, control: IA-2}]
+    remediation:
+      cisco_ios: "aaa new-model"
+
+  - id: NG-SNMP-002
+    title: Read-write SNMP community configured
+    severity: high
+    vendors: [cisco_ios]
+    fail_if: {fact: snmp.community_access, op: eq, value: RW}
+    on_missing: PASS
+    rationale: Write access over SNMPv1/v2c can change device configuration.
+    references: [{standard: NIST SP 800-53, control: AC-6}]
+    remediation:
+      cisco_ios: "no snmp-server community <name> RW"
+
+  # ---------------- Fortinet FortiOS specific ----------------
+  - id: NG-FG-001
+    title: Policy accepts any source to any destination for any service
+    severity: critical
+    vendors: [fortios]
+    fail_if: {fact: firewall.policy_permit_any, op: eq, value: true}
+    on_missing: UNKNOWN
+    rationale: An allow-all policy defeats segmentation. Policies with no 'set action' default to deny and are not flagged.
+    references: [{standard: NIST SP 800-53, control: SC-7}, {standard: NIST SP 800-53, control: AC-4}]
+    remediation:
+      fortios: "# restrict srcaddr, dstaddr and service on the flagged policy, then:\nconfig firewall policy\n    edit <id>\n        set srcaddr <specific>\n        set dstaddr <specific>\n        set service <specific>\n    next\nend"
+
+  - id: NG-FG-002
+    title: Admin HTTPS permits TLS 1.0 or 1.1
+    severity: high
+    vendors: [fortios]
+    fail_if: {fact: crypto.admin_tls_weak, op: eq, value: true}
+    on_missing: UNKNOWN
+    rationale: TLS 1.0/1.1 are deprecated. The default depends on firmware version, so absence is UNKNOWN.
+    references: [{standard: NIST SP 800-53, control: SC-8}, {standard: NIST SP 800-53, control: SC-13}]
+    remediation:
+      fortios: "config system global\n    set admin-https-ssl-versions tlsv1-2 tlsv1-3\nend"
+
+  - id: NG-FG-003
+    title: Strong-crypto mode disabled
+    severity: medium
+    vendors: [fortios]
+    fail_if: {fact: crypto.strong_crypto, op: eq, value: false}
+    on_missing: PASS
+    rationale: Strong-crypto restricts weak ciphers and protocols; it is enabled by default.
+    references: [{standard: NIST SP 800-53, control: SC-13}]
+    remediation:
+      fortios: "config system global\n    set strong-crypto enable\nend"
+
+  - id: NG-FG-004
+    title: Admin lockout threshold above 5 failed attempts
+    severity: medium
+    vendors: [fortios]
+    fail_if: {fact: auth.lockout_threshold, op: gt, value: 5}
+    on_missing: PASS
+    rationale: A high threshold eases brute-force attacks. Default is 3.
+    references: [{standard: NIST SP 800-53, control: AC-7}]
+    remediation:
+      fortios: "config system global\n    set admin-lockout-threshold 3\nend"
+
+  - id: NG-FG-005
+    title: Admin idle timeout above 15 minutes
+    severity: medium
+    vendors: [fortios]
+    fail_if: {fact: mgmt.admin_timeout_minutes, op: gt, value: 15}
+    on_missing: PASS
+    rationale: Long idle timeouts leave authenticated sessions open. Default is 5 minutes.
+    references: [{standard: NIST SP 800-53, control: AC-12}]
+    remediation:
+      fortios: "config system global\n    set admintimeout 5\nend"
+
+  - id: NG-FG-006
+    title: Password policy not enabled
+    severity: medium
+    vendors: [fortios]
+    fail_if: {fact: auth.password_policy_enabled, op: absent}
+    rationale: Without a password policy, weak administrator passwords are accepted. Disabled by default.
+    references: [{standard: NIST SP 800-53, control: IA-5}]
+    remediation:
+      fortios: "config system password-policy\n    set status enable\n    set minimum-length 12\nend"
+
+  - id: NG-FG-007
+    title: Administrator account not restricted to trusted hosts
+    severity: high
+    vendors: [fortios]
+    fail_if: {fact: auth.admin_without_trusthost, op: eq, value: true}
+    on_missing: UNKNOWN
+    rationale: An account without trusted hosts can log in from any address. No admin section in the export means UNKNOWN.
+    references: [{standard: NIST SP 800-53, control: AC-6}, {standard: NIST SP 800-53, control: AC-17}]
+    remediation:
+      fortios: "config system admin\n    edit <name>\n        set trusthost1 <mgmt-net> <mask>\n    next\nend"
+
+  - id: NG-FG-008
+    title: Accept policy with traffic logging disabled
+    severity: medium
+    vendors: [fortios]
+    fail_if: {fact: firewall.policy_logging_disabled, op: eq, value: true}
+    on_missing: UNKNOWN
+    rationale: Allowed traffic that is not logged cannot be investigated later.
+    references: [{standard: NIST SP 800-53, control: AU-2}, {standard: NIST SP 800-53, control: AU-12}]
+    remediation:
+      fortios: "config firewall policy\n    edit <id>\n        set logtraffic all\n    next\nend"

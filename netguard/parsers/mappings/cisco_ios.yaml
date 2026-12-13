@@ -15,9 +15,11 @@ mappings:
   - {match: '^hostname (\S+)$',       fact: device.hostname,    value: '$1'}
   - {match: '^interface (\S+)',       fact: interface.name,     value: '$1'}
 
-  - {parent: '^line vty', match: '^transport input (.+)$', fact: mgmt.vty_transport,    value: '$1'}
+  - {parent: '^line vty', match: '^transport input (?=.*\b(?:telnet|all)\b)', fact: mgmt.telnet_enabled, value: true}
+  - {parent: '^line vty', match: '^transport input (?!.*\b(?:telnet|all)\b)', fact: mgmt.telnet_enabled, value: false}
   - {parent: '^line vty', match: '^exec-timeout (\d+ \d+)$', fact: mgmt.vty_exec_timeout, value: '$1'}
-  - {match: '^ip ssh version (\d)$',  fact: mgmt.ssh_version,   value: '$1'}
+  - {match: '^ip ssh version 1$',      fact: mgmt.ssh_v1_enabled, value: true}
+  - {match: '^ip ssh version 2$',      fact: mgmt.ssh_v1_enabled, value: false}
 
   - {match: '^ip http server$',        fact: services.http_server,  value: true}
   - {match: '^no ip http server$',     fact: services.http_server,  value: false}

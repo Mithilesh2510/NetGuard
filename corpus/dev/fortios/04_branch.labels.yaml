@@ -1,0 +1,4 @@
+vendor: fortios
+# no firewall policy / admin sections in this export -> those checks cannot be decided
+FAIL: [NG-MGMT-003, NG-SNMP-001, NG-FG-002, NG-FG-005, NG-FG-006]
+UNKNOWN: [NG-FG-001, NG-FG-007, NG-FG-008]

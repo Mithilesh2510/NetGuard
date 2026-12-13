@@ -4,8 +4,9 @@ AI-assisted, multi-vendor network security compliance auditor (SIH 2026, NTRO).
 Parses device configs into a common model, evaluates them with **deterministic** rules,
 and reports findings with evidence and remediation *suggestions* (never auto-applied).
 
-> **Status: Day 1-3 foundation.** Cisco IOS parser and a 12-rule draft baseline work end to end.
-> Juniper JunOS and Fortinet FortiOS are detected but not yet parsed.
+> **Status: Day 1-6 foundation.** Cisco IOS and Fortinet FortiOS parsers, a 20-rule draft baseline
+> (7 shared across vendors), and an evaluation harness over a labelled corpus work end to end.
+> Juniper JunOS is detected but not yet parsed.
 > **Verify the SIH problem-statement ID and requirements on the official portal** (the earlier
 > notes used both SIH260155 and 26155).
 
@@ -16,6 +17,7 @@ pip install -e ".[dev]"
 netguard audit samples/cisco_vulnerable.cfg          # text report, exit code 1 if any FAIL
 netguard audit samples/cisco_hardened.cfg --format json
 pytest
+python -m netguard.evaluate corpus          # precision / recall / false-pass over the labelled configs
 ```
 
 ## How it works
@@ -25,9 +27,10 @@ pytest
 |---|---|---|
 | Common model | `netguard/schema.py` | `FACT_REGISTRY` is the only list of allowed facts (guardrail for the future AI assistant) |
 | Vendor detection | `netguard/detect.py` | refuses to guess below a confidence threshold |
-| Parsers | `netguard/parsers/` | generic engine + per-vendor `mappings/*.yaml` (mappings are data) |
+| Parsers | `netguard/parsers/` | generic engine + per-vendor `mappings/*.yaml` (mappings are data); FortiOS adds a `post_process` hook for per-policy / per-admin facts |
 | Rule engine | `netguard/engine.py` | statuses: PASS, FAIL, UNKNOWN, NOT_APPLICABLE; missing data is never a pass |
-| Rules | `netguard/rules/*.yaml` | declarative; load-time validation of facts/ops/severity |
+| Rules | `netguard/rules/baseline.yaml` | declarative; shared rules use vendor-neutral facts, remediation and `on_missing` are per vendor |
+| Evaluation | `netguard/evaluate.py`, `corpus/` | precision, recall, FPR/FNR, **false-pass count**, UNKNOWN rate, parsing coverage |
 | Redaction | `netguard/redaction.py` | applied to all evidence and unmapped lines |
 
 ## Design rules
@@ -36,12 +39,18 @@ pytest
 3. Every finding carries evidence (line numbers, redacted).
 4. Report only measured accuracy. Add a held-out labelled corpus before claiming numbers.
 
+## Measured results (synthetic corpus: read the caveat)
+`python -m netguard.evaluate corpus` currently reports exact agreement on 16 configs (216 checks, 0 false passes).
+**This is a consistency check, not an accuracy claim**: the corpus is synthetic and written by the same author
+as the rules (see `corpus/README.md`). The evaluator itself is mutation-tested (`tests/test_corpus.py`).
+
 ## Known gaps / next steps
 - [ ] Confirm SIH ID and requirements; add traceability table.
-- [ ] Add CIS / DISA STIG / ISO 27001 references after reading the licensed benchmarks (only draft NIST SP 800-53 IDs today; review them).
-- [ ] `line con` and `username` lines are intentionally left **unmapped** to feed the review queue.
-- [ ] FortiOS parser, then JunOS (both brace-style and `set`-style) parser; freeze the schema first.
-- [ ] Labelled test corpus (15-20 configs per vendor) + held-out evaluation script.
+- [ ] Real, sanitised configs + independent second labeller for the held-out set.
+- [ ] CIS / DISA STIG / ISO 27001 references after reading the licensed benchmarks (only draft NIST SP 800-53 IDs today; review them).
+- [ ] Verify FortiOS defaults per firmware version; `show` vs `show full-configuration` exports differ.
+- [ ] FortiOS: NTP sync disabled, multi-VDOM admin scopes, and IPv6 policies are not modelled yet.
+- [ ] JunOS parser (brace-style and `set`-style).
 - [ ] Review queue + AI mapping assistant (local-model option, redact before any call).
 - [ ] FastAPI service, job queue, React dashboard, PDF report.
 - [ ] Extend redaction using real-world samples (current list is minimal).
