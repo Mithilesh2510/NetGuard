@@ -1,0 +1,5 @@
+vendor: junos
+# telnet and xnm-clear-text are deactivated -> not active. Community 'private' has no
+# 'authorization' statement; the JunOS default is read-only.
+FAIL: [NG-MGMT-002, NG-MGMT-003, NG-SNMP-001, NG-SNMP-002, NG-LOG-001, NG-HYG-001, NG-JN-001]
+UNKNOWN: [NG-FW-001, NG-FW-002]

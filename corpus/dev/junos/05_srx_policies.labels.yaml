@@ -1,0 +1,4 @@
+vendor: junos
+# 'dns-open' permits any->any but only for DNS (a specific service: not any/any/any), logged;
+# 'legacy-any' permits any/any/any without logging; 'block-all' denies any/any/any (not a violation)
+FAIL: [NG-FW-001, NG-FW-002]

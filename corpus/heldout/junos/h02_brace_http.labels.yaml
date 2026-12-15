@@ -1,0 +1,3 @@
+vendor: junos
+FAIL: [NG-MGMT-003]
+UNKNOWN: [NG-FW-001, NG-FW-002]

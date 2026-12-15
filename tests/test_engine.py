@@ -55,7 +55,7 @@ def test_secrets_never_appear_in_report(vulnerable):
 
 def test_not_applicable_for_other_vendor():
     cfg = CiscoIOSParser().parse("hostname R1\n", "x")
-    cfg.vendor = "junos"
+    cfg.vendor = "huawei"   # a vendor no rule applies to
     assert all(f.status == "NOT_APPLICABLE" for f in evaluate(cfg, load_rules()))
 
 
@@ -64,7 +64,9 @@ def test_unknown_vendor_raises():
         run_audit("nothing useful here\n", "x.cfg")
 
 
-def test_unsupported_vendor_raises_clear_error():
+def test_unsupported_vendor_raises_clear_error(monkeypatch):
+    from netguard.parsers import PARSERS
+    monkeypatch.delitem(PARSERS, "junos")
     junos = "## Last commit: x\nversion 20.4R3;\nsystem {\n host-name r1;\n}\ninterfaces {\n}\n"
     with pytest.raises(ValueError, match="No parser"):
         run_audit(junos, "j.cfg")

@@ -17,7 +17,9 @@ SIGNATURES: dict[str, list[tuple[str, int]]] = {
         (r"^interfaces \{", 2),
         (r"^set system host-name", 3),
         (r"^\s*host-name \S+;", 2),
-        (r"^## Last commit", 3),
+        (r"^## Last (?:commit|changed)", 3),
+        (r"^set version \d", 3),
+        (r"^set (?:system|interfaces|security|snmp|protocols) ", 2),
         (r"^version \d+\.\d+\S*;", 3),
     ],
     "fortios": [

@@ -1,0 +1,33 @@
+# JunOS mapping table. Every statement is flattened to one top-level line, e.g.
+#   system services ssh protocol-version v2
+# so mappings have no parent/path scope. Policies and SNMP communities are handled
+# in JunOSParser.post_process. Inactive (inactive:/deactivate) statements never appear here.
+ignore:
+  - '^interfaces '
+  - '^routing-options '
+  - '^security (zones|address-book|nat)\b'
+  - '^security policies '
+  - '^snmp community '
+  - '^system root-authentication '
+  - '^system login user '
+  - '^system (domain-name|time-zone|name-server|domain-search|max-configuration-rollbacks|auto-snapshot|archival)\b'
+  - '^system syslog (file|user|console|archive|source-address)\b'
+  - '^system services ssh( |$)'
+  - '^system services web-management https'
+  - '^system services netconf'
+  - '^system ntp (boot-server|source-address|authentication-key|trusted-key)\b'
+mappings:
+  - {match: '^version (\S+)$',                  fact: device.os_version, value: '$1'}
+  - {match: '^system host-name (\S+)$',         fact: device.hostname,   value: '$1'}
+
+  - {match: '^system services telnet( |$)',     fact: mgmt.telnet_enabled, value: true}
+  - {match: '^system services ssh protocol-version (?=.*\bv1\b)', fact: mgmt.ssh_v1_enabled, value: true}
+  - {match: '^system services ssh protocol-version (?!.*\bv1\b)', fact: mgmt.ssh_v1_enabled, value: false}
+  - {match: '^system services ssh root-login allow$',             fact: mgmt.root_ssh_login, value: true}
+  - {match: '^system services ssh root-login (?:deny|deny-password)$', fact: mgmt.root_ssh_login, value: false}
+  - {match: '^system services web-management http( |$)',          fact: services.http_server, value: true}
+  - {match: '^system services (ftp|finger|rlogin|rsh|xnm-clear-text)( |$)', fact: services.legacy_enabled, value: '$1'}
+
+  - {match: '^system syslog host (\S+)',        fact: logging.remote_host, value: '$1'}
+  - {match: '^system ntp server (\S+)',         fact: ntp.server,         value: '$1'}
+  - {match: '^system login (message|announcement)\b', fact: hygiene.banner, value: '$1'}

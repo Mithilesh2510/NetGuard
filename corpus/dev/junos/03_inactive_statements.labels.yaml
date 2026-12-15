@@ -1,0 +1,4 @@
+vendor: junos
+# 'inactive: telnet' is not active -> telnet check passes. No security policies in this export.
+FAIL: []
+UNKNOWN: [NG-FW-001, NG-FW-002]

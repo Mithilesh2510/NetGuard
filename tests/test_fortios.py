@@ -106,4 +106,4 @@ def test_hardened_forti_passes_everything_applicable():
 
 def test_vendor_rules_do_not_leak_across_vendors():
     ios = run_audit("version 15.2\nhostname R\nline vty 0 4\n login local\n", "x")
-    assert next(f for f in ios["findings"] if f["rule_id"] == "NG-FG-001")["status"] == "NOT_APPLICABLE"
+    assert next(f for f in ios["findings"] if f["rule_id"] == "NG-FW-001")["status"] == "NOT_APPLICABLE"

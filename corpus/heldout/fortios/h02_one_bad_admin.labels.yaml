@@ -1,2 +1,2 @@
 vendor: fortios
-FAIL: [NG-FG-001, NG-FG-007, NG-FG-008]
+FAIL: [NG-FW-001, NG-FG-007, NG-FW-002]

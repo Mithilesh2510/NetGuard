@@ -1,0 +1,3 @@
+vendor: junos
+# any source -> any destination but only for one named service is NOT 'any service'; the policy is logged
+FAIL: []

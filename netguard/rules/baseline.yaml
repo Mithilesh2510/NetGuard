@@ -10,43 +10,43 @@ rules:
   - id: NG-MGMT-001
     title: Telnet management access permitted
     severity: critical
-    vendors: [cisco_ios, fortios]
+    vendors: [cisco_ios, fortios, junos]
     fail_if: {fact: mgmt.telnet_enabled, op: eq, value: true}
-    on_missing: {cisco_ios: UNKNOWN, fortios: PASS}
+    on_missing: {cisco_ios: UNKNOWN, fortios: PASS, junos: PASS}
     rationale: Telnet sends credentials and sessions in clear text. On FortiOS either 'admin-telnet enable' or 'telnet' in an interface allowaccess list is flagged (default is disabled).
     references: [{standard: NIST SP 800-53, control: AC-17}, {standard: NIST SP 800-53, control: SC-8}]
     remediation:
       cisco_ios: "line vty 0 4\n transport input ssh"
       fortios: "config system global\n    set admin-telnet disable\nend\n# and remove 'telnet' from each interface:\nconfig system interface\n    edit <name>\n        set allowaccess ping https ssh\n    next\nend"
-
+      junos: "delete system services telnet"
   - id: NG-MGMT-002
     title: SSH protocol version 1 permitted
     severity: high
-    vendors: [cisco_ios, fortios]
+    vendors: [cisco_ios, fortios, junos]
     fail_if: {fact: mgmt.ssh_v1_enabled, op: eq, value: true}
-    on_missing: {cisco_ios: FAIL, fortios: PASS}
+    on_missing: {cisco_ios: FAIL, fortios: PASS, junos: PASS}
     rationale: SSH v1 is cryptographically weak. IOS accepts v1 unless 'ip ssh version 2' is set; FortiOS disables v1 by default.
     references: [{standard: NIST SP 800-53, control: SC-8}]
     remediation:
       cisco_ios: "ip ssh version 2"
       fortios: "config system global\n    set admin-ssh-v1 disable\nend"
-
+      junos: "set system services ssh protocol-version v2"
   - id: NG-MGMT-003
     title: Plain HTTP management enabled
     severity: high
-    vendors: [cisco_ios, fortios]
+    vendors: [cisco_ios, fortios, junos]
     fail_if: {fact: services.http_server, op: eq, value: true}
-    on_missing: UNKNOWN
+    on_missing: {cisco_ios: UNKNOWN, fortios: UNKNOWN, junos: PASS}
     rationale: HTTP management exposes credentials and sessions. Defaults vary by version and platform, so absence is UNKNOWN.
     references: [{standard: NIST SP 800-53, control: CM-7}, {standard: NIST SP 800-53, control: SC-8}]
     remediation:
       cisco_ios: "no ip http server"
       fortios: "config system interface\n    edit <name>\n        set allowaccess ping https ssh\n    next\nend"
-
+      junos: "delete system services web-management http\nset system services web-management https system-generated-certificate"
   - id: NG-SNMP-001
     title: Default SNMP community string in use
     severity: critical
-    vendors: [cisco_ios, fortios]
+    vendors: [cisco_ios, fortios, junos]
     fail_if: {fact: snmp.community_name, op: in, value: [public, private]}
     on_missing: PASS
     rationale: Well-known community strings allow trivial unauthorised polling.
@@ -54,40 +54,41 @@ rules:
     remediation:
       cisco_ios: "no snmp-server community <default>\n! prefer SNMPv3 with auth and priv"
       fortios: "config system snmp community\n    delete <id>\nend\n# prefer SNMPv3 (config system snmp user)"
-
+      junos: "delete snmp community <default>\n# prefer SNMPv3 (set snmp v3 ...)"
   - id: NG-LOG-001
     title: No remote syslog server configured
     severity: medium
-    vendors: [cisco_ios, fortios]
+    vendors: [cisco_ios, fortios, junos]
     fail_if: {fact: logging.remote_host, op: absent}
     rationale: Local-only logs can be lost or tampered with after a compromise. On FortiOS an entry only counts when its status is enabled.
     references: [{standard: NIST SP 800-53, control: AU-9}]
     remediation:
       cisco_ios: "logging host <syslog-ip>"
       fortios: "config log syslogd setting\n    set status enable\n    set server <syslog-ip>\nend"
-
+      junos: "set system syslog host <syslog-ip> any notice"
   - id: NG-LOG-002
     title: No time source (NTP) configured
     severity: low
-    vendors: [cisco_ios, fortios]
+    vendors: [cisco_ios, fortios, junos]
     fail_if: {fact: ntp.server, op: absent}
-    on_missing: {cisco_ios: FAIL, fortios: UNKNOWN}
+    on_missing: {cisco_ios: FAIL, fortios: UNKNOWN, junos: FAIL}
     rationale: Accurate time is needed to correlate logs. FortiOS defaults to FortiGuard time sync, so an absent section is UNKNOWN.
     references: [{standard: NIST SP 800-53, control: AU-8}]
     remediation:
       cisco_ios: "ntp server <ntp-ip>"
       fortios: "config system ntp\n    set ntpsync enable\n    set type custom\n    config ntpserver\n        edit 1\n            set server <ntp-ip>\n        next\n    end\nend"
-
+      junos: "set system ntp server <ntp-ip>"
   - id: NG-HYG-001
     title: No login banner configured
     severity: low
-    vendors: [cisco_ios, fortios]
+    vendors: [cisco_ios, fortios, junos]
     fail_if: {fact: hygiene.banner, op: absent}
-    rationale: A legal-notice banner is commonly required for access warnings. FortiOS banners are disabled by default.
+    rationale: A legal-notice banner is commonly required for access warnings. FortiOS and JunOS banners are not configured by default.
     references: [{standard: NIST SP 800-53, control: AC-8}]
     remediation:
       cisco_ios: "banner login ^C Authorised access only ^C"
       fortios: "config system global\n    set pre-login-banner enable\nend"
+      junos: "set system login message \"Authorised access only\""
 
   # ---------------- Cisco IOS specific ----------------
   - id: NG-MGMT-004
@@ -136,26 +137,27 @@ rules:
   - id: NG-SNMP-002
     title: Read-write SNMP community configured
     severity: high
-    vendors: [cisco_ios]
+    vendors: [cisco_ios, junos]
     fail_if: {fact: snmp.community_access, op: eq, value: RW}
     on_missing: PASS
     rationale: Write access over SNMPv1/v2c can change device configuration.
     references: [{standard: NIST SP 800-53, control: AC-6}]
     remediation:
       cisco_ios: "no snmp-server community <name> RW"
+      junos: "set snmp community <name> authorization read-only"
 
   # ---------------- Fortinet FortiOS specific ----------------
-  - id: NG-FG-001
+  - id: NG-FW-001
     title: Policy accepts any source to any destination for any service
     severity: critical
-    vendors: [fortios]
+    vendors: [fortios, junos]
     fail_if: {fact: firewall.policy_permit_any, op: eq, value: true}
     on_missing: UNKNOWN
-    rationale: An allow-all policy defeats segmentation. Policies with no 'set action' default to deny and are not flagged.
+    rationale: An allow-all policy defeats segmentation. Policies without an accept/permit action default to deny and are not flagged.
     references: [{standard: NIST SP 800-53, control: SC-7}, {standard: NIST SP 800-53, control: AC-4}]
     remediation:
       fortios: "# restrict srcaddr, dstaddr and service on the flagged policy, then:\nconfig firewall policy\n    edit <id>\n        set srcaddr <specific>\n        set dstaddr <specific>\n        set service <specific>\n    next\nend"
-
+      junos: "# restrict match source-address / destination-address / application on the flagged policy"
   - id: NG-FG-002
     title: Admin HTTPS permits TLS 1.0 or 1.1
     severity: high
@@ -221,13 +223,37 @@ rules:
     remediation:
       fortios: "config system admin\n    edit <name>\n        set trusthost1 <mgmt-net> <mask>\n    next\nend"
 
-  - id: NG-FG-008
+  - id: NG-FW-002
     title: Accept policy with traffic logging disabled
     severity: medium
-    vendors: [fortios]
+    vendors: [fortios, junos]
     fail_if: {fact: firewall.policy_logging_disabled, op: eq, value: true}
     on_missing: UNKNOWN
     rationale: Allowed traffic that is not logged cannot be investigated later.
     references: [{standard: NIST SP 800-53, control: AU-2}, {standard: NIST SP 800-53, control: AU-12}]
     remediation:
       fortios: "config firewall policy\n    edit <id>\n        set logtraffic all\n    next\nend"
+      junos: "set security policies from-zone <a> to-zone <b> policy <p> then log session-close"
+
+  # ---------------- Juniper JunOS specific ----------------
+  - id: NG-JN-001
+    title: Direct root login over SSH permitted
+    severity: high
+    vendors: [junos]
+    fail_if: {fact: mgmt.root_ssh_login, op: eq, value: true}
+    on_missing: UNKNOWN
+    rationale: Root logins bypass per-user accountability. The default when 'root-login' is unset is not asserted here, so absence is UNKNOWN.
+    references: [{standard: NIST SP 800-53, control: AC-6}, {standard: NIST SP 800-53, control: AU-2}]
+    remediation:
+      junos: "set system services ssh root-login deny"
+
+  - id: NG-JN-002
+    title: Legacy cleartext service enabled (ftp, finger, rlogin, rsh, xnm-clear-text)
+    severity: high
+    vendors: [junos]
+    fail_if: {fact: services.legacy_enabled, op: in, value: [ftp, finger, rlogin, rsh, xnm-clear-text]}
+    on_missing: PASS
+    rationale: These services send credentials or management traffic unencrypted. None is enabled by default.
+    references: [{standard: NIST SP 800-53, control: CM-7}, {standard: NIST SP 800-53, control: SC-8}]
+    remediation:
+      junos: "delete system services <ftp|finger|rlogin|rsh|xnm-clear-text>"

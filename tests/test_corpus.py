@@ -45,5 +45,5 @@ def test_evaluator_detects_a_wrong_label(tmp_path):
 def test_evaluator_rejects_labels_for_inapplicable_rules(tmp_path):
     import shutil
     shutil.copytree(CORPUS / "dev" / "cisco_ios", tmp_path / "dev" / "cisco_ios")
-    (tmp_path / "dev" / "cisco_ios" / "02_hardened.labels.yaml").write_text("vendor: cisco_ios\nFAIL: [NG-FG-001]\n")
+    (tmp_path / "dev" / "cisco_ios" / "02_hardened.labels.yaml").write_text("vendor: cisco_ios\nFAIL: [NG-FW-001]\n")
     assert evaluate_corpus(tmp_path, ("dev",))["errors"]

@@ -1,0 +1,5 @@
+vendor: junos
+# 'protect: telnet' is still active; ssh is enabled but root-login is unset -> UNKNOWN;
+# comments, quoted ';' and braces, key material and unmodelled sections must not break parsing or leak.
+FAIL: [NG-MGMT-001, NG-LOG-001, NG-LOG-002]
+UNKNOWN: [NG-FW-001, NG-FW-002, NG-JN-001]

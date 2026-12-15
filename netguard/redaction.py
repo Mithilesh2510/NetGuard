@@ -7,6 +7,9 @@ and MUST be extended with real-world samples; see tests/test_redaction.py.
 import re
 
 _RULES = [
+    # JunOS: SNMP community / trap-group names, IKE and NTP key material
+    (re.compile(r"(?i)(\bsnmp\s+(?:community|trap-group)\s+)\S+"), r"\1***"),
+    (re.compile(r"(?i)\b(ascii-text|hexadecimal|authentication-key|encrypted-password|plain-text-password-value)\s+\S+"), r"\1 ***"),
     # FortiOS: "set password ENC xxx", "set psksecret ENC xxx", etc.
     (re.compile(r"(?i)\b(set\s+(?:password|passwd|psksecret|secret|apikey))\s+(?:ENC\s+)?\S+"), r"\1 ***"),
     # FortiOS: keys/certs (the value may continue on following lines; only the first is ever shown)

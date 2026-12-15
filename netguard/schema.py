@@ -18,8 +18,10 @@ FACT_REGISTRY: dict[str, tuple[str, bool]] = {
     "mgmt.telnet_enabled": ("Telnet management access permitted", False),
     "mgmt.ssh_v1_enabled": ("SSH protocol version 1 permitted", False),
     "mgmt.vty_exec_timeout": ("Idle timeout on remote-login lines (Cisco)", False),
+    "mgmt.root_ssh_login": ("Direct root login over SSH permitted", False),
     "mgmt.admin_timeout_minutes": ("Administrator idle timeout in minutes", False),
     "services.http_server": ("Plain HTTP management enabled", False),
+    "services.legacy_enabled": ("Legacy cleartext service enabled (ftp, finger, rlogin, rsh, xnm-clear-text)", False),
     "services.https_server": ("HTTPS management enabled", False),
     # authentication
     "auth.password_encryption": ("Password obfuscation service enabled", False),
